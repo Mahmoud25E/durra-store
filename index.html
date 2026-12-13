@@ -1041,7 +1041,7 @@
 
     <!-- C. Checkout Simulation Modal -->
     <div id="checkout-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-obsidian/65 backdrop-blur-sm">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative" style="max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch">
             <button onclick="closeCheckoutModal()" class="absolute top-5 left-5 w-9 h-9 rounded-full bg-alabaster flex items-center justify-center text-obsidian">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" aria-hidden="true" class="lucide lucide-x w-5 h-5"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
             </button>
@@ -1752,10 +1752,12 @@
             document.getElementById('transfer-total').textContent = getCartTotals().total.toLocaleString('en-US') + ' ج.م';
             togglePaymentMethod();
             document.getElementById('checkout-modal').classList.remove('hidden');
+            document.body.style.overflow='hidden';
         }
 
         function closeCheckoutModal() {
             document.getElementById('checkout-modal').classList.add('hidden');
+            document.body.style.overflow='';
         }
 
         function generateOrderNumber() {

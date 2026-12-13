@@ -927,7 +927,7 @@
 
     <!-- A. Product Quick-View Modal -->
     <div id="quickview-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-obsidian/60 backdrop-blur-sm">
-        <div class="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-obsidian/10 relative animate-fadeIn">
+        <div class="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border border-obsidian/10 relative animate-fadeIn" style="max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch">
             <button onclick="closeQuickView()" class="absolute top-4 left-4 z-10 w-10 h-10 rounded-full bg-alabaster hover:bg-sand text-obsidian flex items-center justify-center transition">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="x" aria-hidden="true" class="lucide lucide-x w-5 h-5"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>
             </button>
@@ -1565,6 +1565,7 @@
             `;
 
             document.getElementById('quickview-modal').classList.remove('hidden');
+            document.body.style.overflow='hidden';
             window.lucide && lucide.createIcons();
         }
 
@@ -1585,6 +1586,7 @@
 
         function closeQuickView() {
             document.getElementById('quickview-modal').classList.add('hidden');
+            document.body.style.overflow='';
         }
 
         // 7. Shopping Cart Logic
@@ -1845,7 +1847,7 @@
                     transferRef: method === 'transfer' ? document.getElementById('co-ref').value.trim() : '',
                     status: 'جديد'
                 });
-                try { fetch('https://formsubmit.co/ajax/mahmoud020103@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) }); } catch (_) {}
+                try { await fetch('https://formsubmit.co/ajax/mahmoud020103@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload), keepalive: true }); } catch (_) {}
                 closeCheckoutModal();
                 cart = [];
                 promoApplied = false;

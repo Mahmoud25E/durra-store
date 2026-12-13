@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DURRA | داشبورد درّة</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#FBF5F6;color:#1D1A1B;margin:0;padding:16px}
+.card{background:#fff;border:1px solid #ead9dc;border-radius:16px;padding:16px;margin:12px auto;max-width:1000px}
+input,select,textarea{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:10px;box-sizing:border-box}
+button{background:#1D1A1B;color:#fff;border:0;padding:10px 18px;border-radius:999px;cursor:pointer;margin:4px}
+button.gold{background:#CDA567;color:#1D1A1B;font-weight:700}
+button.danger{background:#b3261e}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.prod{border:1px solid #eee;border-radius:12px;padding:8px}
+.prod img{width:100%;height:130px;object-fit:cover;border-radius:8px}
+.order{border:1px solid #eee;border-radius:12px;padding:12px;margin:8px 0}
+.chip{display:inline-block;background:#FBEEE3;border-radius:999px;padding:2px 10px;font-size:12px}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="card" id="login-box">
+  <h1>داشبورد درّة</h1>
+  <p>سجل دخول بالإيميل والباسورد بتوع الأدمن.</p>
+  <input id="email" type="email" placeholder="الإيميل" autocomplete="username">
+  <input id="password" type="password" placeholder="الباسورد" autocomplete="current-password">
+  <button class="gold" id="login-btn">تسجيل الدخول</button>
+  <p id="login-msg"></p>
+</div>
+
+<div id="dash" class="hidden">
+  <div class="card">
+    <h1>داشبورد درّة</h1>
+    <button id="seed-btn" class="gold">استيراد الـ64 قطعة الأصلية إلى Firestore</button>
+    <button id="logout-btn">تسجيل الخروج</button>
+    <p id="dash-msg"></p>
+  </div>
+
+  <div class="card">
+    <h2 id="form-title">إضافة منتج</h2>
+    <input id="p-name" placeholder="اسم المنتج">
+    <select id="p-category">
+      <option value="necklaces">سلاسل</option>
+      <option value="rings">خواتم</option>
+      <option value="earrings">حلق</option>
+      <option value="bracelets">أساور</option>
+    </select>
+    <input id="p-price" type="number" min="0" placeholder="السعر">
+    <input id="p-old" type="number" min="0" placeholder="السعر قبل الخصم (اختياري)">
+    <input id="p-material" placeholder="الخامة">
+    <input id="p-badge" placeholder="شارة (جديد / ترندي ... اختياري)">
+    <textarea id="p-desc" placeholder="الوصف"></textarea>
+    <label>صورة المنتج من الموبايل:</label>
+    <input id="p-photo" type="file" accept="image/*">
+    <img id="p-preview" style="max-width:180px;border-radius:12px" alt="">
+    <label><input id="p-soldout" type="checkbox" style="width:auto"> نفدت الكمية (Sold out)</label>
+    <br>
+    <button class="gold" id="save-btn">حفظ المنتج</button>
+    <button id="cancel-edit" class="hidden">إلغاء التعديل</button>
+  </div>
+
+  <div class="card">
+    <h2>المنتجات (<span id="prod-count">0</span>)</h2>
+    <div class="grid" id="prod-grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>الطلبات</h2>
+    <div id="order-filters"></div>
+    <div id="orders"></div>
+  </div>
+</div>
+
+<script src="firebase-config.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, getDocs, addDoc, doc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp(window.FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const STATUSES = ['جديد','بيجهز','جاهز للتسليم','تم التسليم','ملغي'];
+let products = [], orders = [], editingId = null, photoData = '', orderFilter = 'الكل';
+const catAr = {necklaces:'سلاسل', rings:'خواتم', earrings:'حلق', bracelets:'أساور'};
+
+function msg(t){ $('dash-msg').textContent = t; }
+
+onAuthStateChanged(auth, user => {
+  const ok = user && user.email === window.ADMIN_EMAIL;
+  $('login-box').classList.toggle('hidden', !!ok);
+  $('dash').classList.toggle('hidden', !ok);
+  if (ok) { loadProducts(); loadOrders(); }
+  else if (user) $('login-msg').textContent = 'الإيميل ده مش أدمن.';
+});
+
+$('login-btn').onclick = async () => {
+  try { await signInWithEmailAndPassword(auth, $('email').value.trim(), $('password').value); }
+  catch(e){ $('login-msg').textContent = 'تسجيل الدخول فشل: تأكد إن Email/Password مفعّلة وإن المستخدم اتعمل في Firebase.'; }
+};
+$('logout-btn').onclick = () => signOut(auth);
+
+$('p-photo').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const img = new Image();
+  img.onload = () => {
+    const max = 700, scale = Math.min(1, max / img.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    photoData = c.toDataURL('image/jpeg', 0.72);
+    $('p-preview').src = photoData;
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(file);
+};
+
+async function loadProducts(){
+  const snap = await getDocs(collection(db,'products'));
+  products = snap.docs.map(d => ({...d.data(), firestoreId:d.id}));
+  $('prod-count').textContent = products.length;
+  $('prod-grid').innerHTML = products.map(p => `
+    <div class="prod">
+      <img src="${p.image||''}" alt="">
+      <div><strong>${p.name||''}</strong></div>
+      <div>${p.price||0} ج.م ${p.soldOut?'· Sold out':''}</div>
+      <button onclick="editProduct('${p.firestoreId}')">تعديل</button>
+      <button class="danger" onclick="deleteProduct('${p.firestoreId}')">حذف</button>
+    </div>`).join('') || '<p>لا توجد منتجات في Firestore لسه — دوس زر الاستيراد.</p>';
+}
+
+window.editProduct = id => {
+  const p = products.find(x => x.firestoreId === id); if (!p) return;
+  editingId = id; photoData = p.image || '';
+  $('form-title').textContent = 'تعديل منتج';
+  $('p-name').value = p.name||''; $('p-category').value = p.category||'necklaces';
+  $('p-price').value = p.price||''; $('p-old').value = p.oldPrice||'';
+  $('p-material').value = p.material||''; $('p-badge').value = p.badge||'';
+  $('p-desc').value = p.description||''; $('p-soldout').checked = !!p.soldOut;
+  $('p-preview').src = photoData;
+  $('cancel-edit').classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+window.deleteProduct = async id => {
+  if (!confirm('حذف المنتج ده؟')) return;
+  await deleteDoc(doc(db,'products',id)); msg('اتحذف المنتج.'); loadProducts();
+};
+$('cancel-edit').onclick = () => { editingId=null; $('form-title').textContent='إضافة منتج'; $('cancel-edit').classList.add('hidden'); };
+
+$('save-btn').onclick = async () => {
+  const data = {
+    name: $('p-name').value.trim(),
+    category: $('p-category').value,
+    categoryAr: catAr[$('p-category').value],
+    price: Number($('p-price').value) || 0,
+    oldPrice: $('p-old').value ? Number($('p-old').value) : null,
+    material: $('p-material').value.trim(),
+    badge: $('p-badge').value.trim() || null,
+    description: $('p-desc').value.trim(),
+    sizes: ['مقاس موحد'],
+    soldOut: $('p-soldout').checked,
+    image: photoData,
+    images: photoData ? [photoData] : [],
+    updatedAt: serverTimestamp()
+  };
+  if (!data.name || !data.price) { msg('اكتب اسم المنتج والسعر.'); return; }
+  try {
+    if (editingId) await updateDoc(doc(db,'products',editingId), data);
+    else await addDoc(collection(db,'products'), {...data, id: Date.now(), createdAt: serverTimestamp()});
+    msg('اتحفظ المنتج ✅'); editingId = null;
+    $('form-title').textContent = 'إضافة منتج';
+    loadProducts();
+  } catch(e){ msg('الحفظ فشل — تأكد إن قواعد Firestore منشورة.'); }
+};
+
+$('seed-btn').onclick = async () => {
+  if (products.length && !confirm('فيه منتجات موجودة أصلاً. الاستيراد هيضيف نسخ تانية. أكمل؟')) return;
+  try {
+    msg('جارٍ الاستيراد...');
+    const list = await (await fetch('products.json')).json();
+    for (const p of list) await addDoc(collection(db,'products'), {...p, createdAt: serverTimestamp()});
+    msg('تم استيراد ' + list.length + ' قطعة ✅');
+    loadProducts();
+  } catch(e){ msg('الاستيراد فشل — تأكد إن قواعد Firestore منشورة.'); }
+};
+
+async function loadOrders(){
+  try {
+    const snap = await getDocs(query(collection(db,'orders'), orderBy('createdAt','desc')));
+    orders = snap.docs.map(d => ({...d.data(), firestoreId:d.id}));
+  } catch(e){ orders = []; }
+  renderOrders();
+}
+function renderOrders(){
+  const counts = {}; STATUSES.forEach(s => counts[s] = orders.filter(o => o.status===s).length);
+  $('order-filters').innerHTML = ['الكل',...STATUSES].map(s =>
+    `<button onclick="setFilter('${s}')" class="${orderFilter===s?'gold':''}">${s}${s==='الكل'?' ('+orders.length+')':' ('+counts[s]+')'}</button>`).join('');
+  const list = orders.filter(o => orderFilter==='الكل' || o.status===orderFilter);
+  $('orders').innerHTML = list.map(o => `
+    <div class="order">
+      <div><strong>${o.orderNumber||''}</strong> <span class="chip">${o.status||''}</span> — الإجمالي ${o.total||0} ج.م</div>
+      <div>${o.customer?.name||''} · ${o.customer?.phone||''} · ${o.customer?.governorate||''}</div>
+      <div>${o.customer?.address||''} ${o.customer?.notes?('· '+o.customer.notes):''}</div>
+      <div>${(o.items||[]).map(i=>`${i.name} × ${i.qty}`).join('، ')}</div>
+      <div>الدفع: ${o.paymentMethod==='instapay'?'إنستاباي':'عند الاستلام'} ${o.transferRef?('· مرجع: '+o.transferRef):''}</div>
+      <select onchange="setStatus('${o.firestoreId}', this.value)">
+        ${STATUSES.map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+    </div>`).join('') || '<p>لا توجد طلبات.</p>';
+}
+window.setFilter = s => { orderFilter = s; renderOrders(); };
+window.setStatus = async (id, status) => {
+  await updateDoc(doc(db,'orders',id), {status, updatedAt: serverTimestamp()});
+  msg('اتحدثت حالة الطلب.'); loadOrders();
+};
+</script>
+</body>
+</html>

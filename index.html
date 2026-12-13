@@ -1503,7 +1503,7 @@
         let quickViewQty = 1;
 
         function openQuickView(id) {
-            const product = products.find(p => p.id === id);
+            const product = products.find(p => String(p.id) === String(id));
             if (!product) return;
 
             selectedSize = product.sizes[0];
@@ -1607,7 +1607,7 @@
             if (!product) return;
             if (product.soldOut) { showToast('القطعة دي خلصت حاليًا - تابعينا لما ترجع تاني'); return; }
 
-            const chosenSize = size || product.sizes[0];
+            const chosenSize = size || (product.sizes && product.sizes[0]) || 'مقاس موحد';
             const existing = cart.find(item => item.id === id && item.size === chosenSize);
 
             if (existing) {
@@ -1625,6 +1625,7 @@
 
             renderCart();
             showToast(`تمت إضافة "${product.name}" إلى السلة`);
+            if (typeof toggleCart === 'function') toggleCart(true);
         }
 
 

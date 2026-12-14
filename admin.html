@@ -42,6 +42,7 @@ button.danger{background:#b3261e}
       <button id="tab-add" class="active" onclick="showPage('add')">إضافة منتج</button>
       <button id="tab-products" onclick="showPage('products')">المنتجات</button>
       <button id="tab-orders" onclick="showPage('orders')">الطلبات</button>
+      <button id="tab-settings" onclick="showPage('settings')">الإعدادات</button>
     </div>
   </div>
 
@@ -73,6 +74,20 @@ button.danger{background:#b3261e}
     <div class="grid" id="prod-grid"></div>
   </div>
 
+  <div class="card page hidden" id="page-settings">
+    <h2>الأدمنز</h2>
+    <div id="admins-list"></div>
+    <h3>إضافة أدمن جديد</h3>
+    <input id="new-admin-email" type="email" placeholder="إيميل الأدمن الجديد">
+    <input id="new-admin-pass" type="password" placeholder="باسورد مؤقت له (6 حروف على الأقل)">
+    <button class="gold" id="add-admin-btn">إضافة الأدمن</button>
+    <h3>تغيير الباسورد بتاعي</h3>
+    <input id="cur-pass" type="password" placeholder="الباسورد الحالي">
+    <input id="new-pass" type="password" placeholder="الباسورد الجديد (6 حروف على الأقل)">
+    <button class="gold" id="change-pass-btn">تغيير الباسورد</button>
+    <p id="settings-msg"></p>
+  </div>
+
   <div class="card page hidden" id="page-orders">
     <h2>الطلبات</h2>
     <div id="order-filters"></div>
@@ -83,25 +98,29 @@ button.danger{background:#b3261e}
 <script src="firebase-config.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, addDoc, doc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, getDocs, getDoc, addDoc, setDoc, doc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const STATUSES = ['جديد','بيجهز','جاهز للتسليم','تم التسليم','ملغي'];
-window.showPage = name => { ['add','products','orders'].forEach(p=>{ document.getElementById('page-'+p).classList.toggle('hidden', p!==name); document.getElementById('tab-'+p).classList.toggle('active', p===name); }); window.scrollTo({top:0}); };
+window.showPage = name => { ['add','products','orders','settings'].forEach(p=>{ document.getElementById('page-'+p).classList.toggle('hidden', p!==name); document.getElementById('tab-'+p).classList.toggle('active', p===name); }); window.scrollTo({top:0}); };
 let products = [], orders = [], editingId = null, photoData = '', orderFilter = 'الكل';
 const catAr = {necklaces:'سلاسل', rings:'خواتم', earrings:'حلق', bracelets:'أساور'};
 
 function msg(t){ $('dash-msg').textContent = t; }
 
-onAuthStateChanged(auth, user => {
-  const ok = user && user.email === window.ADMIN_EMAIL;
+onAuthStateChanged(auth, async user => {
+  let ok = false;
+  if (user) {
+    if (user.email === window.ADMIN_EMAIL) ok = true;
+    else { try { ok = (await getDoc(doc(db,'admins',user.email))).exists(); } catch(e){} }
+  }
   $('login-box').classList.toggle('hidden', !!ok);
   $('dash').classList.toggle('hidden', !ok);
-  if (ok) { loadProducts(); loadOrders(); }
+  if (ok) { loadProducts(); loadOrders(); loadAdmins(); }
   else if (user) $('login-msg').textContent = 'الإيميل ده مش أدمن.';
 });
 
@@ -223,6 +242,44 @@ window.setFilter = s => { orderFilter = s; renderOrders(); };
 window.setStatus = async (id, status) => {
   await updateDoc(doc(db,'orders',id), {status, updatedAt: serverTimestamp()});
   msg('اتحدثت حالة الطلب.'); loadOrders();
+};
+
+async function loadAdmins(){
+  try {
+    const snap = await getDocs(collection(db,'admins'));
+    const list = [window.ADMIN_EMAIL, ...snap.docs.map(d=>d.id).filter(e=>e!==window.ADMIN_EMAIL)];
+    $('admins-list').innerHTML = list.map(e=>`<div class="order">${e} ${e===window.ADMIN_EMAIL?'<span class="chip">المالك</span>':`<button class="danger" onclick="removeAdmin('${e}')">إزالة</button>`}</div>`).join('');
+  } catch(e){ $('admins-list').innerHTML = '<p>مش قادر أقرأ الأدمنز — انشر قواعد Firestore الجديدة الأول.</p>'; }
+}
+window.removeAdmin = async email => {
+  if (!confirm('إزالة الأدمن ' + email + '؟')) return;
+  await deleteDoc(doc(db,'admins',email)); loadAdmins();
+};
+$('add-admin-btn').onclick = async () => {
+  const email = $('new-admin-email').value.trim().toLowerCase();
+  const pass = $('new-admin-pass').value;
+  if (!email || pass.length < 6) { $('settings-msg').textContent = 'اكتب الإيميل وباسورد 6 حروف على الأقل.'; return; }
+  try {
+    const secondary = initializeApp(window.FIREBASE_CONFIG, 'secondary');
+    const sAuth = getAuth(secondary);
+    try { await createUserWithEmailAndPassword(sAuth, email, pass); }
+    catch(e){ if (e.code !== 'auth/email-already-in-use') throw e; }
+    await signOut(sAuth);
+    await setDoc(doc(db,'admins',email), { addedAt: serverTimestamp() });
+    $('settings-msg').textContent = 'اتضاف الأدمن ✅ يقدر يدخل بالإيميل والباسورد المؤقت ويغيره من الإعدادات.';
+    loadAdmins();
+  } catch(e){ $('settings-msg').textContent = 'الإضافة فشلت — تأكد إن قواعد Firestore الجديدة منشورة.'; }
+};
+$('change-pass-btn').onclick = async () => {
+  const cur = $('cur-pass').value, nw = $('new-pass').value;
+  if (nw.length < 6) { $('settings-msg').textContent = 'الباسورد الجديد 6 حروف على الأقل.'; return; }
+  try {
+    const cred = EmailAuthProvider.credential(auth.currentUser.email, cur);
+    await reauthenticateWithCredential(auth.currentUser, cred);
+    await updatePassword(auth.currentUser, nw);
+    $('settings-msg').textContent = 'اتغير الباسورد ✅';
+    $('cur-pass').value = ''; $('new-pass').value = '';
+  } catch(e){ $('settings-msg').textContent = 'تغيير الباسورد فشل — تأكد من الباسورد الحالي.'; }
 };
 </script>
 </body>

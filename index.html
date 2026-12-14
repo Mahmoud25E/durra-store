@@ -1849,7 +1849,7 @@
                 });
                 try {
                     var msg = Object.keys(payload).filter(function(k){return k[0] !== '_';}).map(function(k){return k + ': ' + payload[k];}).join('\n');
-                    await fetch('https://formsubmit.co/ajax/mahmoud020103@gmail.com', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ _subject: payload._subject, name: 'DURRA Store', message: msg }), keepalive: true });
+                    await fetch('https://formsubmit.co/ajax/mahmoud020103@gmail.com', { method: 'POST', headers: { 'Accept': 'application/json' }, body: new URLSearchParams({ _subject: payload._subject, name: 'DURRA Store', message: msg }), keepalive: true });
                 } catch (_) {}
                 closeCheckoutModal();
                 cart = [];

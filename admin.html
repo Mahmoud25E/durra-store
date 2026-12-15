@@ -79,11 +79,11 @@ button.danger{background:#b3261e}
     <div id="admins-list"></div>
     <h3>إضافة أدمن جديد</h3>
     <input id="new-admin-email" type="email" placeholder="إيميل الأدمن الجديد">
-    <input id="new-admin-pass" type="password" placeholder="باسورد مؤقت له (6 حروف على الأقل)">
+    <input id="new-admin-pass" type="password" placeholder="باسورد مؤقت له (12 حرف على الأقل)">
     <button class="gold" id="add-admin-btn">إضافة الأدمن</button>
     <h3>تغيير الباسورد بتاعي</h3>
     <input id="cur-pass" type="password" placeholder="الباسورد الحالي">
-    <input id="new-pass" type="password" placeholder="الباسورد الجديد (6 حروف على الأقل)">
+    <input id="new-pass" type="password" placeholder="الباسورد الجديد (12 حرف على الأقل)">
     <button class="gold" id="change-pass-btn">تغيير الباسورد</button>
     <p id="settings-msg"></p>
   </div>
@@ -91,7 +91,7 @@ button.danger{background:#b3261e}
   <div class="card page hidden" id="page-orders">
     <h2>الطلبات</h2>
     <div id="order-filters"></div>
-    <div id="orders"></div>
+    <button class="gold" onclick="exportOrders()">تصدير الطلبات CSV</button><div id="orders"></div>
   </div>
 </div>
 
@@ -106,6 +106,12 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
 const STATUSES = ['جديد','بيجهز','جاهز للتسليم','تم التسليم','ملغي'];
+window.exportOrders = () => {
+  const esc = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+  const rows = [['رقم الطلب','الاسم','الموبايل','المحافظة','العنوان','المنتجات','الإجمالي','الدفع','مرجع التحويل','الحالة'].map(esc).join(',')];
+  orders.forEach(o => rows.push([o.orderNumber,o.customer?.name,o.customer?.phone,o.customer?.governorate,o.customer?.address,(o.items||[]).map(i=>i.name+' x'+i.qty).join(' | '),o.total,o.paymentMethod,o.transferRef,o.status].map(esc).join(',')));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\n')],{type:'text/csv;charset=utf-8'})); a.download='durra-orders.csv'; a.click();
+};
 window.showPage = name => { ['add','products','orders','settings'].forEach(p=>{ document.getElementById('page-'+p).classList.toggle('hidden', p!==name); document.getElementById('tab-'+p).classList.toggle('active', p===name); }); window.scrollTo({top:0}); };
 let products = [], orders = [], editingId = null, photoData = '', orderFilter = 'الكل';
 const catAr = {necklaces:'سلاسل', rings:'خواتم', earrings:'حلق', bracelets:'أساور'};
@@ -258,7 +264,7 @@ window.removeAdmin = async email => {
 $('add-admin-btn').onclick = async () => {
   const email = $('new-admin-email').value.trim().toLowerCase();
   const pass = $('new-admin-pass').value;
-  if (!email || pass.length < 6) { $('settings-msg').textContent = 'اكتب الإيميل وباسورد 6 حروف على الأقل.'; return; }
+  if (!email || pass.length < 12) { $('settings-msg').textContent = 'اكتب الإيميل وباسورد 12 حرف على الأقل.'; return; }
   try {
     const secondary = initializeApp(window.FIREBASE_CONFIG, 'secondary');
     const sAuth = getAuth(secondary);
@@ -272,7 +278,7 @@ $('add-admin-btn').onclick = async () => {
 };
 $('change-pass-btn').onclick = async () => {
   const cur = $('cur-pass').value, nw = $('new-pass').value;
-  if (nw.length < 6) { $('settings-msg').textContent = 'الباسورد الجديد 6 حروف على الأقل.'; return; }
+  if (nw.length < 12) { $('settings-msg').textContent = 'الباسورد الجديد 12 حرف على الأقل.'; return; }
   try {
     const cred = EmailAuthProvider.credential(auth.currentUser.email, cur);
     await reauthenticateWithCredential(auth.currentUser, cred);

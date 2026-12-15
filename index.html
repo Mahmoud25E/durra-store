@@ -420,7 +420,7 @@
 
             <!-- Sort & Result Count Bar -->
             <div class="flex items-center justify-between text-xs sm:text-sm text-taupe mb-6 pb-4 border-b border-obsidian/10">
-                <p>عرض <strong id="products-count" class="text-obsidian">64</strong> قطع مميزة</p>
+                <span id="products-count" class="hidden"></span>
                 <div class="flex items-center gap-2">
                     <label for="sort-select" class="hidden sm:inline">ترتيب حسب:</label>
                     <select id="sort-select" onchange="sortProducts(this.value)" class="bg-white border border-obsidian/15 rounded-xl px-3 py-1.5 text-obsidian font-semibold focus:outline-none focus:border-gold">
@@ -1371,7 +1371,7 @@
 
             countLabel.textContent = filtered.length;
             const allPill = document.querySelector('#category-filters [data-cat="all"]');
-            if (allPill) allPill.textContent = 'الكل (' + products.length + ')';
+            if (allPill) allPill.textContent = 'الكل';
 
             if (filtered.length === 0) {
                 grid.innerHTML = '';

@@ -424,7 +424,7 @@
                 <div class="flex items-center gap-2">
                     <label for="sort-select" class="hidden sm:inline">ترتيب حسب:</label>
                     <select id="sort-select" onchange="sortProducts(this.value)" class="bg-white border border-obsidian/15 rounded-xl px-3 py-1.5 text-obsidian font-semibold focus:outline-none focus:border-gold">
-                        <option value="featured">الأكثر رواجاً</option>
+                        <option value="featured">الأكثر مبيعاً</option>
                         <option value="price-asc">السعر: من الأقل للأعلى</option>
                         <option value="price-desc">السعر: من الأعلى للأقل</option>
                     </select>
@@ -712,6 +712,8 @@
                     </div>
                 
                 </div>
+
+            <div id="pagination" class="flex flex-wrap items-center justify-center gap-2 mt-10"></div>
 
             <!-- Empty Search State -->
             <div id="empty-state" class="hidden text-center py-16 bg-white rounded-3xl border border-obsidian/5">
@@ -1300,6 +1302,8 @@
         let currentCategory = 'all';
         let currentSearch = '';
         let currentSort = 'featured';
+        let currentPage = 1;
+        const PAGE_SIZE = 12;
         let wishlist = [];
         let promoApplied = false;
         const FREE_SHIPPING_THRESHOLD = 1000;
@@ -1344,6 +1348,25 @@
                 filtered.sort((a, b) => a.price - b.price);
             } else if (currentSort === 'price-desc') {
                 filtered.sort((a, b) => b.price - a.price);
+            } else {
+                const score = p => {
+                    let v = 0;
+                    const b = String(p.badge || '');
+                    if (/الأكثر|ترندي|مبيع/.test(b)) v += 100;
+                    if (!p.soldOut) v += 10;
+                    if (p.oldPrice && p.oldPrice > p.price) v += Math.round((1 - p.price / p.oldPrice) * 50);
+                    return v;
+                };
+                filtered.sort((a, b) => score(b) - score(a));
+            }
+            const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+            if (currentPage > totalPages) currentPage = totalPages;
+            const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+            const pag = document.getElementById('pagination');
+            if (pag) {
+                pag.innerHTML = totalPages > 1 ? Array.from({length: totalPages}, (_, i) => i + 1).map(n =>
+                    `<button onclick="goToPage(${n})" class="min-w-11 h-11 px-3 rounded-full text-sm font-bold transition cursor-pointer ${n === currentPage ? 'bg-obsidian text-white' : 'bg-white text-charcoal border border-obsidian/10 hover:bg-sand'}">${n}</button>`
+                ).join('') : '';
             }
 
             countLabel.textContent = filtered.length;
@@ -1352,12 +1375,13 @@
 
             if (filtered.length === 0) {
                 grid.innerHTML = '';
+                const pag0 = document.getElementById('pagination'); if (pag0) pag0.innerHTML = '';
                 emptyState.classList.remove('hidden');
                 return;
             }
 
             emptyState.classList.add('hidden');
-            grid.innerHTML = filtered.map(product => {
+            grid.innerHTML = pageItems.map(product => {
                 const isWished = wishlist.includes(product.id);
                 return `
                     <div class="product-card group bg-white rounded-3xl border border-obsidian/5 overflow-hidden shadow-card hover:shadow-soft transition-all duration-300 flex flex-col justify-between">
@@ -1433,7 +1457,7 @@
 
         // 4. Filter, Sort & Search Handlers
         function filterProducts(category) {
-            currentCategory = category;
+            currentCategory = category; currentPage = 1;
             document.querySelectorAll('.cat-btn').forEach(btn => {
                 if (btn.dataset.cat === category) {
                     btn.classList.remove('bg-white', 'text-charcoal', 'border', 'border-obsidian/10');
@@ -1446,8 +1470,9 @@
             renderProducts();
         }
 
+        function goToPage(n) { currentPage = n; renderProducts(); document.getElementById('products-grid').scrollIntoView({behavior:'smooth', block:'start'}); }
         function sortProducts(val) {
-            currentSort = val;
+            currentSort = val; currentPage = 1;
             renderProducts();
         }
 
@@ -1460,7 +1485,7 @@
         }
 
         function handleSearch(query) {
-            currentSearch = query.trim();
+            currentSearch = query.trim(); currentPage = 1;
             renderProducts();
         }
 

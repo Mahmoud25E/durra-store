@@ -1626,11 +1626,9 @@
 <script src="firebase-config.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js";
 import { getFirestore, collection, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 try {
   const app = initializeApp(window.FIREBASE_CONFIG);
-  initializeAppCheck(app, { provider: new ReCaptchaV3Provider('6LdLBkkuAAAAAAL1OMH58H3KtaJl-I51xm_2Wwtz'), isTokenAutoRefreshEnabled: true });
   const db = getFirestore(app);
   window.__durraSubmitOrder = async (order) => {
     await addDoc(collection(db, 'orders'), { ...order, createdAt: serverTimestamp() });

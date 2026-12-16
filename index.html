@@ -1630,7 +1630,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gst
 import { getFirestore, collection, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 try {
   const app = initializeApp(window.FIREBASE_CONFIG);
-  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider('6LdjvEguAAAAADagAWc5W4e54s69D0Qj2B1Clnpb'), isTokenAutoRefreshEnabled: true });
+  initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider('6LfE2EguAAAAANHMFD6aAqa_zZ6tDZCaAtZ-At3K'), isTokenAutoRefreshEnabled: true });
   const db = getFirestore(app);
   window.__durraSubmitOrder = async (order) => {
     await addDoc(collection(db, 'orders'), { ...order, createdAt: serverTimestamp() });

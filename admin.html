@@ -98,12 +98,12 @@ button.danger{background:#b3261e}
 <script src="firebase-config.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, getDocs, getDoc, addDoc, setDoc, doc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
-initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider('6LfE2EguAAAAANHMFD6aAqa_zZ6tDZCaAtZ-At3K'), isTokenAutoRefreshEnabled: true });
+initializeAppCheck(app, { provider: new ReCaptchaV3Provider('6LdLBkkuAAAAAAL1OMH58H3KtaJl-I51xm_2Wwtz'), isTokenAutoRefreshEnabled: true });
 const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);

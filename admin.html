@@ -103,7 +103,7 @@ import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, creat
 import { getFirestore, collection, getDocs, getDoc, addDoc, setDoc, doc, updateDoc, deleteDoc, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp(window.FIREBASE_CONFIG);
-initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider('6LdjvEguAAAAADagAWc5W4e54s69D0Qj2B1CInpb'), isTokenAutoRefreshEnabled: true });
+initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider('6LdjvEguAAAAADagAWc5W4e54s69D0Qj2B1Clnpb'), isTokenAutoRefreshEnabled: true });
 const auth = getAuth(app);
 const db = getFirestore(app);
 const $ = id => document.getElementById(id);
